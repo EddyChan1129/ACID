@@ -4,13 +4,6 @@ const successExample = { sender: 'alice', recipient: 'bob', amount: '20.00' };
 const rollbackExample = { ...successExample, recipient: 'carol' };
 const formatNumber = new Intl.NumberFormat('en-HK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const properties = [
-  ['A', 'Atomicity', '原子性', '扣款同入帳一齊提交。入帳超過上限，扣款亦會回滾。'],
-  ['C', 'Consistency', '一致性', 'MySQL CHECK 守住戶口餘額範圍。成功轉帳後，總額維持不變。'],
-  ['I', 'Isolation', '隔離性', '同一戶口嘅並發轉帳會等資料列鎖，攞到鎖之後再讀最新餘額。'],
-  ['D', 'Durability', '持久性', '已提交嘅轉帳會留喺 MySQL volume。可按 README 強制停止再起服務驗證。'],
-];
-
 function money(cents) {
   return `HK$${formatNumber.format(cents / 100)}`;
 }
@@ -108,95 +101,81 @@ export default function App() {
   }
 
   return (
-    <>
-      <header className="topbar">
-        <div className="layout topbar-content">
-          <a className="brand" href="#top"><span aria-hidden="true" className="brand-icon">⟷</span> ACID Lab</a>
-          <a className="header-link" href="#acid">ACID 原理 <span aria-hidden="true">↓</span></a>
-        </div>
-      </header>
+    <main>
+      <h1>ACID 轉帳示範</h1>
 
-      <main id="top" className="layout">
-        <section className="intro">
-          <span className="database"><span aria-hidden="true" /> MySQL 8.4 · InnoDB</span>
-          <h1>轉帳實驗室</h1>
-          <p>試一次正常轉帳、回滾同並發，睇 MySQL 點樣保住每一仙。</p>
-        </section>
-
-        <div className="workspace">
-          <section className="panel balances" aria-labelledby="balances-heading">
-            <header className="panel-header">
-              <h2 id="balances-heading">戶口餘額</h2>
-              <button type="button" className="text-button" onClick={reset} disabled={Boolean(busy)}>重設餘額</button>
-            </header>
-            <div className="total">
-              <span>三個戶口總額</span>
-              <strong>{accounts ? money(accounts.reduce((sum, account) => sum + account.balanceCents, 0)) : '—'}</strong>
-            </div>
-            {balanceError && <p className="balance-note" role="alert">{balanceError}</p>}
-            {!accounts && !balanceError && <p className="balance-note" role="status">讀取餘額中…</p>}
-            <ul className="account-list" aria-label="各戶口餘額" aria-live="polite">
-              {accounts?.map(({ name, balanceCents }) => (
-                <li key={name}>
-                  <span className={`avatar avatar-${name}`} aria-hidden="true">{name[0].toUpperCase()}</span>
-                  <span className="account-name">{name}</span>
-                  <strong>{money(balanceCents)}</strong>
-                </li>
+      <section aria-labelledby="balances-heading">
+        <header className="section-heading">
+          <h2 id="balances-heading">戶口餘額</h2>
+          <button type="button" onClick={reset} disabled={Boolean(busy)}>重設餘額</button>
+        </header>
+        {balanceError && <p className="error" role="alert">{balanceError}</p>}
+        {!accounts && !balanceError && <p role="status">讀取餘額中…</p>}
+        {accounts && (
+          <table aria-labelledby="balances-heading">
+            <thead>
+              <tr><th scope="col">戶口</th><th scope="col">餘額</th></tr>
+            </thead>
+            <tbody>
+              {accounts.map(({ name, balanceCents }) => (
+                <tr key={name}>
+                  <th scope="row" className="account-name">{name}</th>
+                  <td>{money(balanceCents)}</td>
+                </tr>
               ))}
-            </ul>
-          </section>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">總額</th>
+                <td>{money(accounts.reduce((sum, account) => sum + account.balanceCents, 0))}</td>
+              </tr>
+            </tfoot>
+          </table>
+        )}
+      </section>
 
-          <section className="panel transfer" aria-labelledby="transfer-heading">
-            <header className="panel-header"><h2 id="transfer-heading">建立轉帳</h2></header>
-            <div className="examples" aria-label="載入轉帳情境">
-              <button type="button" onClick={() => loadExample(successExample)} disabled={Boolean(busy)}>載入成功例子</button>
-              <button type="button" onClick={() => loadExample(rollbackExample)} disabled={Boolean(busy)}>載入回滾例子</button>
+      <section aria-labelledby="transfer-heading">
+        <h2 id="transfer-heading">轉帳</h2>
+        <form onSubmit={handleSubmit}>
+          <fieldset disabled={Boolean(busy) || !accounts}>
+            <div className="fields">
+              <label>付款戶口
+                <select value={form.sender} onChange={(event) => setForm({ ...form, sender: event.target.value })}>
+                  {accounts?.map(({ name }) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </label>
+              <label>收款戶口
+                <select value={form.recipient} onChange={(event) => setForm({ ...form, recipient: event.target.value })}>
+                  {accounts?.map(({ name }) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </label>
+              <label>轉帳金額（HK$）
+                <input
+                  required
+                  type="text"
+                  inputMode="decimal"
+                  pattern="[0-9]{1,3}([.][0-9]{1,2})?"
+                  title="輸入最多兩個小數位嘅金額"
+                  value={form.amount}
+                  onChange={(event) => setForm({ ...form, amount: event.target.value })}
+                />
+              </label>
             </div>
-            <form onSubmit={handleSubmit}>
-              <fieldset disabled={Boolean(busy) || !accounts}>
-                <div className="fields">
-                  <label>付款戶口
-                    <select value={form.sender} onChange={(event) => setForm({ ...form, sender: event.target.value })}>
-                      {accounts?.map(({ name }) => <option key={name} value={name}>{name}</option>)}
-                    </select>
-                  </label>
-                  <label>收款戶口
-                    <select value={form.recipient} onChange={(event) => setForm({ ...form, recipient: event.target.value })}>
-                      {accounts?.map(({ name }) => <option key={name} value={name}>{name}</option>)}
-                    </select>
-                  </label>
-                </div>
-                <label className="amount-label">轉帳金額
-                  <span className="amount-field"><span>HK$</span><input required type="text" inputMode="decimal" pattern="[0-9]{1,3}([.][0-9]{1,2})?" title="輸入最多兩個小數位嘅金額" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} /></span>
-                </label>
-                <button type="submit" className="primary">確認轉帳 <span aria-hidden="true">→</span></button>
-              </fieldset>
-            </form>
+            <button type="submit" className="primary">確認轉帳</button>
+          </fieldset>
+        </form>
 
-            <div className="concurrent">
-              <button type="button" className="text-button" onClick={runConcurrentTransfers} disabled={Boolean(busy) || !accounts}>同時轉兩筆 HK$80 <span aria-hidden="true">↗</span></button>
-              <small>由 Alice 轉俾 Bob。重設餘額後試，一筆會成功。</small>
-            </div>
-            <div className="feedback" role="status" aria-live="polite">
-              {notice && <p className={notice.tone}>{notice.message}</p>}
-              {!notice && busy && <p className="pending">{busy}…</p>}
-            </div>
-          </section>
+        <div className="examples" role="group" aria-label="示範操作">
+          <button type="button" onClick={() => loadExample(successExample)} disabled={Boolean(busy)}>載入成功例子</button>
+          <button type="button" onClick={() => loadExample(rollbackExample)} disabled={Boolean(busy)}>載入回滾例子</button>
+          <button type="button" onClick={runConcurrentTransfers} disabled={Boolean(busy) || !accounts}>同時轉兩筆 HK$80</button>
         </div>
-
-        <section id="acid" className="acid" aria-labelledby="acid-heading">
-          <h2 id="acid-heading">ACID 原理</h2>
-          <div className="properties">
-            {properties.map(([letter, english, chinese, detail]) => (
-              <article key={letter} className="property">
-                <span className="letter" aria-hidden="true">{letter}</span>
-                <h3>{english} <span>{chinese}</span></h3>
-                <p>{detail}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-      </main>
-    </>
+        <p className="note">並發例子由 Alice 轉俾 Bob。重設餘額後試，一筆會成功。</p>
+        <div className="feedback" role="status">
+          {notice && <p className={notice.tone}>{notice.message}</p>}
+          {!notice && busy && <p>{busy}…</p>}
+        </div>
+      </section>
+    </main>
   );
 }
