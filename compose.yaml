@@ -1,0 +1,40 @@
+services:
+  db:
+    image: mysql:8.4
+    command: ["--innodb-flush-log-at-trx-commit=1", "--sync-binlog=1"]
+    environment:
+      MYSQL_DATABASE: acid
+      MYSQL_USER: acid
+      MYSQL_PASSWORD: acid_demo
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1 FROM accounts LIMIT 1'"]
+      interval: 2s
+      timeout: 3s
+      start_period: 30s
+      retries: 20
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+
+  app:
+    build: .
+    environment:
+      DB_HOST: db
+      DB_NAME: acid
+      DB_USER: acid
+      DB_PASSWORD: acid_demo
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/accounts').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+volumes:
+  mysql_data:

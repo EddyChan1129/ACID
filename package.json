@@ -1,0 +1,20 @@
+{
+  "name": "acid-transfer-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build web",
+    "start": "node server/app.js",
+    "check": "node server/check.js"
+  },
+  "dependencies": {
+    "express": "5.3.0",
+    "mysql2": "3.26.6"
+  },
+  "devDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.2"
+  }
+}
