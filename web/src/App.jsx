@@ -154,7 +154,6 @@ export default function App() {
                   required
                   type="text"
                   inputMode="decimal"
-                  pattern="[0-9]{1,3}([.][0-9]{1,2})?"
                   title="輸入最多兩個小數位嘅金額"
                   value={form.amount}
                   onChange={(event) => setForm({ ...form, amount: event.target.value })}
